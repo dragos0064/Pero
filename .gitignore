@@ -1,0 +1,26 @@
+node_modules/
+dist/
+coverage/
+
+# secrets
+.env
+.env.*
+!.env.example
+*.key.json
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# firebase emulators and logs
+.firebase/
+*-debug.log
+firebase-debug.*.log
+
+# local agent settings
+.claude/settings.local.json
+
+# editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
