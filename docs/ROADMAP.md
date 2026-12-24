@@ -4,7 +4,7 @@ Each item is one increment, developed as a task (see `AGENTS.md`). Status: plann
 
 | # | Stage | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | app-foundation | `api/`: Express 5 app built separately from the server, configuration from environment variables, request logging, helmet, health check `GET /api/health`, JSON 404 and error handler, ESLint and `node:test` setup | done | branch `app-foundation` |
+| 1 | 1 | app-foundation | `api/`: Express 5 app built separately from the server, configuration from environment variables, request logging, helmet, health check `GET /api/health`, JSON 404 and error handler, ESLint and `node:test` setup | done | [#1](https://github.com/dragos0064/Pero/pull/1) |
 | 2 | 2 | web-foundation | `web/`: create-vue project with Vue Router, Pinia, Vitest and ESLint; app layout (header, navigation, main area); routes with placeholder views; Vite proxy from `/api` to the API | planned | |
 | 3 | 3 | firestore-connection | `api/src/firestore.js` with the Admin SDK (credentials from the environment, emulator support); `firestore.rules` that deny all browser reads and writes; `firebase.json` for the emulator | planned | |
 | 4 | 4 | read-lines-fares | `GET /api/lines`, `GET /api/lines/:id`, `GET /api/fares`; reusable list and card components; responsive pages for lines (with stations) and fares | planned | |

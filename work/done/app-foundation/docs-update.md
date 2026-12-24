@@ -1,7 +1,7 @@
 ---
 task: app-foundation
 artifact: docs-update
-pr: not created
+pr: https://github.com/dragos0064/Pero/pull/1
 ---
 
 # Documentation update: app-foundation
