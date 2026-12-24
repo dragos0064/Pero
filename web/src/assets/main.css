@@ -1,0 +1,28 @@
+:root {
+  --color-primary: #0b5394;
+  --color-text: #1f2933;
+  --color-background: #ffffff;
+  --color-surface: #eef4fa;
+  --color-border: #c5d0db;
+  --color-success: #1b7f3b;
+  --color-error: #b3261e;
+  --bottom-bar-height: 56px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-background);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--color-primary);
+}
