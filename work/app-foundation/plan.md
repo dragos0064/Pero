@@ -1,9 +1,9 @@
 ---
 task: app-foundation
 artifact: plan
-version: 1               # +1 for every revision
+version: 2               # +1 for every revision
 scope_version: 1
-answers_critique_round: 0   # the critique round this version answers; 0 for the first version
+answers_critique_round: 1   # the critique round this version answers; 0 for the first version
 ---
 
 # Plan: Express API foundation
@@ -38,7 +38,7 @@ Create the `api/` app: a `createApp()` factory (Express 5, helmet, morgan, JSON 
 | 9 | `api/requests.http` | create | manual requests: health, unknown route, invalid JSON (`TEST-8`) |
 | 10 | `api/test/app.test.js` | create | HTTP tests on a free port (`TEST-2`) |
 | 11 | `api/test/errors.test.js` | create | unit test of `errorHandler` for an unexpected error |
-| 12 | `api/test/config.test.js` | create | unit tests of `loadConfig` |
+| 12 | `api/test/config.test.js` | create | unit test of `loadConfig` |
 
 ## Steps
 
@@ -82,23 +82,18 @@ module.exports = { loadConfig };
 
 ### Step 3. Error middlewares (`src/errors.js`)
 
-`notFound` exactly as in `API-6` (R3). `errorHandler` follows `API-6`, with one change: body-parser's JSON parse error carries `type: "entity.parse.failed"` and `status: 400`, and its message is the raw `JSON.parse` text; replace it with a fixed message (`API-4`: safe to show). Other 4xx errors keep their message only when `error.expose` is true (set by http-errors/body-parser), so an internal message never leaks.
+`notFound` exactly as in `API-6` (R3). `errorHandler` is the `API-6` handler with one addition, the first line: when a response has already started, its status can no longer change, so the error goes to Express, which closes the connection.
 
 ```javascript
-function errorHandler(error, req, res, next) { // eslint-disable-line no-unused-vars -- Express needs 4 params
-  const status = error.status ?? error.statusCode ?? 500;
-  if (status >= 500) {
-    console.error(error);
-    return res.status(500).json({ error: "Internal server error" });
-  }
-  const message = error.type === "entity.parse.failed"
-    ? "Request body is not valid JSON"
-    : error.expose ? error.message : "Bad request";
-  res.status(status).json({ error: message });
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) return next(error);
+  const status = error.status ?? 500;
+  if (status >= 500) console.error(error);
+  res.status(status).json({ error: status >= 500 ? "Internal server error" : error.message });
 }
 ```
 
-Export `{ notFound, errorHandler }`. The `next` parameter must stay: Express recognises an error handler by its 4 parameters (comment it, `JS-5`).
+Invalid JSON needs no special case: body-parser sets `status: 400`, and its message describes only the body the client sent. Export `{ notFound, errorHandler }`.
 
 ### Step 4. App factory (`src/app.js`)
 
@@ -114,17 +109,7 @@ Export `{ createApp }`.
 
 ### Step 5. Entry point (`src/server.js`)
 
-```javascript
-const { loadConfig } = require("./config");
-const { createApp } = require("./app");
-
-const config = loadConfig(process.env);
-createApp(config).listen(config.port, () => {
-  console.log(`Pero API listening on http://localhost:${config.port}`);
-});
-```
-
-No try/catch around `loadConfig`: an invalid `PORT` should crash with the message (fail fast).
+Call `loadConfig(process.env)`, pass the result to `createApp()`, listen on `config.port` and log the address. No `try`/`catch`: an invalid `PORT` must stop the start with its message.
 
 ### Step 6. Lint config (`eslint.config.js`)
 
@@ -144,8 +129,8 @@ Write the tests in the table below; `app.test.js` uses the `TEST-2` pattern with
 | --- | --- | --- | --- |
 | GET | `/api/health` | none | 200 `{ "status": "ok" }` |
 | any | unknown path | any | 404 `{ "error": "Route <METHOD> <path> does not exist" }` |
-| any | any, JSON body | invalid JSON | 400 `{ "error": "Request body is not valid JSON" }` |
-| any | any | server fault | 500 `{ "error": "Internal server error" }` |
+| any | any, JSON body | invalid JSON | 400 `{ "error": "<parser message>" }` |
+| any | any | unexpected error | 500 `{ "error": "Internal server error" }`; an error with its own 5xx `status` keeps that status, with the same body |
 
 Every response carries helmet headers and no `X-Powered-By`.
 
@@ -158,25 +143,24 @@ Data model: no change. Dependencies: `express@^5.3.0`, `helmet@^9.0.0`, `morgan@
 | ID | File | Checks | Requirement | New / existing |
 | --- | --- | --- | --- | --- |
 | T1 | `api/test/config.test.js` | `loadConfig({ PORT: "4000" }).port === 4000`; `loadConfig({}).port === 3000` | R1 | new |
-| T2 | `api/test/config.test.js` | `loadConfig({ PORT: "abc" })` throws | R1 | new |
-| T3 | `api/test/app.test.js` | `GET /api/health` → 200, body `{ status: "ok" }` | R2 | new |
-| T4 | `api/test/app.test.js` | `GET /api/nope` → 404, body `{ error: "Route GET /api/nope does not exist" }` | R3 | new |
-| T5 | `api/test/app.test.js` | `POST /api/health` with `{bad` and JSON content type → 400, body has string `error` | R4 | new |
-| T6 | `api/test/errors.test.js` | `errorHandler(new Error("db password=x"), …)` with a fake `res` → status 500, body `{ error: "Internal server error" }` (message not leaked); `console.error` stubbed with `t.mock.method` | R4 | new |
-| T7 | `api/test/app.test.js` | health response has `x-content-type-options: nosniff` and no `x-powered-by` | R5 | new |
+| T2 | `api/test/app.test.js` | `GET /api/health` → 200, body `{ status: "ok" }` | R2 | new |
+| T3 | `api/test/app.test.js` | `GET /api/nope` → 404, body `{ error: "Route GET /api/nope does not exist" }` | R3 | new |
+| T4 | `api/test/app.test.js` | `POST /api/health` with `{bad` and JSON content type → 400, body has string `error` | R4 | new |
+| T5 | `api/test/errors.test.js` | `errorHandler(new Error("db password=x"), …)` with a fake `res` → status 500, body `{ error: "Internal server error" }` (message not leaked); the same error with `status: 503` → status 503, same body; `console.error` stubbed with `t.mock.method` | R4 | new |
+| T6 | `api/test/app.test.js` | health response has `x-content-type-options: nosniff` and no `x-powered-by` | R5 | new |
 
-Why T5 goes through `POST /api/health`: `express.json()` runs before routing, so the parse error reaches `errorHandler` regardless of the route. T6 calls the handler directly because `createApp` has no route that throws, and adding one only for tests would ship dead code.
+Why T4 goes through `POST /api/health`: `express.json()` runs before routing, so the parse error reaches `errorHandler` regardless of the route. T5 calls the handler directly because `createApp` has no route that throws, and adding one only for tests would ship dead code.
 
-Commands (from `AGENTS.md`): `npm --prefix api test` (7 tests pass), `npm --prefix api run lint` (no output).
+Commands (from `AGENTS.md`): `npm --prefix api test` (6 tests pass), `npm --prefix api run lint` (no output).
 
-Checks without a test:
+Checks without a test, in PowerShell from the repository root. The server occupies terminal A; requests go in terminal B. Stop the server with Ctrl+C before the next check. Use `curl.exe`: in Windows PowerShell 5.1, `curl` is an alias of `Invoke-WebRequest`.
 
-| Check | Command | Expected |
-| --- | --- | --- |
-| R1 listen on PORT | `$env:PORT=4000; npm --prefix api start`, then `curl http://localhost:4000/api/health` | `{"status":"ok"}` |
-| R1 default port | `npm --prefix api start` (no `PORT`) | log says port 3000 |
-| R6 logging | `npm --prefix api run dev`, call `/api/health` | one line like `GET /api/health 200 1.2 ms - 15` |
-| R7 env ignored | `git check-ignore api/.env` | prints `api/.env`, exit 0 |
+| Check | Terminal A | Terminal B | Expected |
+| --- | --- | --- | --- |
+| R1 `PORT` set | `$env:PORT = "4000"; npm --prefix api start` | `curl.exe http://localhost:4000/api/health` | `{"status":"ok"}` |
+| R1 default port | `Remove-Item Env:PORT; npm --prefix api start` | `curl.exe http://localhost:3000/api/health` | `{"status":"ok"}` |
+| R6 logging | `Copy-Item api/.env.example api/.env` (only if `api/.env` is missing), then `npm --prefix api run dev` | `curl.exe http://localhost:3000/api/health` | terminal A shows one line with method, path, status and duration |
+| R7 env ignored | `git check-ignore api/.env` | | prints `api/.env` |
 
 ## Placeholders and tech debt
 
@@ -186,7 +170,7 @@ Checks without a test:
 
 ## Size
 
-- Production code: about 75 changed lines in 7 files (`config.js` ~12, `errors.js` ~20, `app.js` ~20, `server.js` ~8, `eslint.config.js` ~15, `.env.example` 4, `package.json` scripts/deps). `requests.http`, tests and the lock file do not count.
+- Production code: about 70 changed lines in 7 files (`config.js` ~12, `errors.js` ~15, `app.js` ~20, `server.js` ~8, `eslint.config.js` ~15, `.env.example` 4, `package.json` scripts/deps). `requests.http`, tests and the lock file do not count.
 - New runtime dependencies: `express`, `helmet`, `morgan` (3; the scope accepts the exception for the foundation task).
 - Increment budget: fits.
 
@@ -199,4 +183,6 @@ Checks without a test:
 
 ## Changes since the previous version
 
-None (version 1).
+- C1: `errorHandler` now sends `error.status` for 5xx errors too; its only difference from `API-6` is the `headersSent` line, with the reason. T5 also checks status 503.
+- C2: the manual checks clear `PORT`, use two terminals and `curl.exe`, and create `api/.env` first.
+- Suggestions taken: S1 (no `statusCode`, `expose` or custom JSON message), S2 (invalid `PORT` test removed, tests renumbered), S3 (`server.js` described in words), S4 (`headersSent`, no `eslint-disable`). S5 is left to task-doc-updates.
