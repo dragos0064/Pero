@@ -4,7 +4,7 @@ Each item is one increment, developed as a task (see `AGENTS.md`). Status: plann
 
 | # | Stage | Slug | Increment | Status | Pull request |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | app-foundation | `api/`: Express 5 app built separately from the server, configuration from environment variables, request logging, helmet, CORS, health check `GET /api/health`, JSON 404 and error handler, ESLint and `node:test` setup | planned | |
+| 1 | 1 | app-foundation | `api/`: Express 5 app built separately from the server, configuration from environment variables, request logging, helmet, health check `GET /api/health`, JSON 404 and error handler, ESLint and `node:test` setup | done | branch `app-foundation` |
 | 2 | 2 | web-foundation | `web/`: create-vue project with Vue Router, Pinia, Vitest and ESLint; app layout (header, navigation, main area); routes with placeholder views; Vite proxy from `/api` to the API | planned | |
 | 3 | 3 | firestore-connection | `api/src/firestore.js` with the Admin SDK (credentials from the environment, emulator support); `firestore.rules` that deny all browser reads and writes; `firebase.json` for the emulator | planned | |
 | 4 | 4 | read-lines-fares | `GET /api/lines`, `GET /api/lines/:id`, `GET /api/fares`; reusable list and card components; responsive pages for lines (with stations) and fares | planned | |
@@ -19,7 +19,7 @@ Each item is one increment, developed as a task (see `AGENTS.md`). Status: plann
 | 13 | 9 | validation-messages | Client-side validation with messages next to the fields; API errors shown to the user (field errors, 401, 403, 409); notifications | planned | |
 | 14 | 10 | realtime-balance | Bonus: Firebase Auth in the browser plus a Firestore rule that lets owners read their own card; live balance with `onSnapshot` | planned | |
 | 15 | 10 | trips-sorting-scroll | Bonus: trip history sorted by several criteria and loaded with infinite scroll (cursor pagination) | planned | |
-| 16 | 10 | deployment | Bonus: deploy the web app (Firebase Hosting), the API and the database; README with usage instructions | planned | |
+| 16 | 10 | deployment | Bonus: deploy the web app (Firebase Hosting), the API and the database; CORS for the web app's address; README with usage instructions | planned | |
 
 ## Follow-ups
 
